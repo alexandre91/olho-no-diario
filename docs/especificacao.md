@@ -33,7 +33,7 @@ Endereços públicos, sem login (versão "HTML Acesso sem Cadastro"):
 | Hospedagem | Gerenciado: GitHub Actions (coleta e envio agendados), Supabase (Postgres), Vercel (site e API) |
 | Domínio e remetente | `olhonodiario.com.br`, com envio por serviço transacional (Resend) com SPF/DKIM |
 | IA | Claude Haiku 5.5 faz a triagem de todas as publicações (classificação, entidades, resumo curto); Claude Opus 5.5 redige o boletim editorial (destaques e resumos das selecionadas) |
-| Histórico | Desde 01/01/2026. O arquivo aberto, um JSON por edição, fica num ramo `dados` do repositório público; o banco de busca guarda os meses mais recentes (ver 2.4) |
+| Histórico | Desde a entrada no ar (edições de 21/12/2026 em diante). A carga desde 01/01/2026 foi dispensada pelo titular em 22/12/2026; o fluxo `carga-historica.yml` continua disponível. O arquivo aberto, um JSON por edição, fica num ramo `dados` do repositório público; o banco de busca guarda os meses mais recentes (ver 2.4) |
 | API | REST de leitura aberta, sem chave, com limite por IP, e download do arquivo por edição |
 | Primeiro teste | Gmail pessoal e e-mail da SEFAZ do titular |
 

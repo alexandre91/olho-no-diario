@@ -84,7 +84,7 @@ Dá para pôr no ar sem comprar domínio, com uma limitação no e-mail:
 ## Dados abertos
 
 - **API:** `GET /api/v1/edicoes`, `/api/v1/edicoes/{id}`, `/api/v1/publicacoes?q=&de=&ate=&orgao=&categoria=&sefaz=1&escalao=2` e `/api/v1/publicacoes/{id}`. É JSON com CORS aberto e limite de 60 requisições por minuto por IP. A documentação está em `/dados` no site.
-- **Arquivo:** ramo [`dados`](../../tree/dados), um `AAAA/MM/AAAA-MM-DD_idEdicao.json.gz` por edição, desde 1º/01/2026.
+- **Arquivo:** ramo [`dados`](../../tree/dados), um `AAAA/MM/AAAA-MM-DD_idEdicao.json.gz` por edição, desde 21/12/2026, quando o boletim entrou no ar.
 
 ## Licença
 

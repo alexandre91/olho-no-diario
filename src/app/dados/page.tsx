@@ -50,7 +50,7 @@ export default function Dados() {
 
       <h2>2. Arquivo completo</h2>
       <p>
-        Um arquivo JSON comprimido por edição, desde 1º/01/2026, no ramo <code>dados</code> do{" "}
+        Um arquivo JSON comprimido por edição, desde 21/12/2026, no ramo <code>dados</code> do{" "}
         <a href={`${REPO}/tree/dados`}>repositório no GitHub</a>, em <code>AAAA/MM/AAAA-MM-DD_idEdicao.json.gz</code>. Cada arquivo
         traz a edição, a data da coleta e as publicações com id, caminho no índice, título, texto e hash.
       </p>

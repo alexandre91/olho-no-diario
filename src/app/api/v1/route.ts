@@ -17,7 +17,7 @@ export function GET() {
         "GET /api/v1/publicacoes/{id}": "Publicação com texto integral e classificação",
       },
       categorias: LISTA_CATEGORIAS,
-      arquivo_completo: "Ramo `dados` do repositório no GitHub: um JSON comprimido por edição desde 2026-01-01",
+      arquivo_completo: "Ramo `dados` do repositório no GitHub: um JSON comprimido por edição desde 2026-12-21",
     },
     { headers: { "access-control-allow-origin": "*", "cache-control": "public, max-age=3600" } },
   );
