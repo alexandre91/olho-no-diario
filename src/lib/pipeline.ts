@@ -51,6 +51,17 @@ export async function edicoesPendentes(db: Db, data: string): Promise<number[]> 
   return r.map((x) => x.id);
 }
 
+/**
+ * Edições que entram no boletim do dia: as que ele já usa mais as pendentes, para que um suplemento
+ * publicado depois se some ao boletim em vez de substituí-lo. Sem pendentes, só recompõe a pedido.
+ */
+export async function edicoesDoBoletim(db: Db, data: string, recompor = false): Promise<number[]> {
+  const pendentes = await edicoesPendentes(db, data);
+  if (!pendentes.length && !recompor) return [];
+  const usadas = await db.query<{ id: number }>("select id from edicoes where boletim_data = $1::date", [data]);
+  return [...new Set([...usadas.map((r) => r.id), ...pendentes])].sort((a, b) => a - b);
+}
+
 /** Compõe a edição do dia de cada boletim com assinantes (e dos prontos, que têm página pública). */
 export async function comporDia(
   db: Db,

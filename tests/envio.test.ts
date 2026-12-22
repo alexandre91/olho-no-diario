@@ -9,7 +9,8 @@ import { emailAcesso, emailDiario } from "@/lib/email/modelos";
 import { FiltroSchema } from "@/lib/filtro";
 import { triarEdicoes, type ClassificadorLote } from "@/lib/ia/triagem";
 import { consumirToken, criarToken, descadastrar, obterOuCriarPerfil } from "@/lib/perfis";
-import { comporDia, edicoesPendentes, enviarDia, horarioDeEntrega } from "@/lib/pipeline";
+import { comporDia, edicoesDoBoletim, edicoesPendentes, enviarDia, horarioDeEntrega } from "@/lib/pipeline";
+import { hashTexto } from "@/lib/doe/publicacao";
 import { bancoDeTeste, edicaoDeTeste } from "./apoio";
 
 let db: Db;
@@ -145,3 +146,29 @@ describe("rotina diária", () => {
     expect(horarioDeEntrega("2026-12-23").toISOString()).toBe("2026-12-23T10:00:00.000Z");
   });
 });
+
+describe("suplemento publicado depois do boletim", () => {
+  it("soma-se ao boletim do dia em vez de substituí-lo", async () => {
+    expect(await edicoesDoBoletim(db, "2026-12-22")).toEqual([]);
+    expect(await edicoesDoBoletim(db, "2026-12-22", true)).toEqual([23035]);
+
+    const base = edicaoDeTeste();
+    const texto = "PORTARIA Nº 9 - O Secretário da Fazenda, no uso de suas atribuições, resolve designar FULANO DE TAL.";
+    const pub = { ...base.publicacoes[0], id: 9_999_001, edicaoId: 23036, titulo: "PORTARIA Nº 9", texto, hash: hashTexto(texto) };
+    await importarEdicao(db, {
+      ...base,
+      edicao: { ...base.edicao, id: 23036, suplemento: true, paginas: 1 },
+      publicacoes: [pub],
+    });
+    const edicoes = await edicoesDoBoletim(db, "2026-12-22");
+    expect(edicoes).toEqual([23035, 23036]);
+
+    await comporDia(db, "2026-12-22", edicoes, { log: () => {} });
+    const [{ conteudo }] = await db.query<{ conteudo: { edicoes: { id: number }[]; secoes: { itens: { id: number }[] }[] } }>(
+      "select eb.conteudo from edicoes_boletim eb join boletins b on b.id = eb.boletim_id where b.slug = 'sefaz'",
+    );
+    expect(conteudo.edicoes.map((e) => e.id)).toEqual([23035, 23036]);
+    expect(conteudo.secoes.flatMap((s) => s.itens).map((i) => i.id)).toContain(1377866);
+  });
+});
+

@@ -18,7 +18,7 @@ import { migrar } from "@/lib/db/migrar";
 import { redatorClaude } from "@/lib/ia/editorial";
 import { iaConfigurada, type Uso } from "@/lib/ia/modelos";
 import { triarEdicoes } from "@/lib/ia/triagem";
-import { coletarNovas, comporDia, datasDeColeta, edicoesPendentes, enviarDia, registrarExecucao } from "@/lib/pipeline";
+import { coletarNovas, comporDia, datasDeColeta, edicoesDoBoletim, enviarDia, registrarExecucao } from "@/lib/pipeline";
 
 const { values } = parseArgs({
   options: {
@@ -45,10 +45,7 @@ try {
     }));
   }
 
-  let edicoes = await edicoesPendentes(db, data);
-  if (!edicoes.length && values.recompor) {
-    edicoes = (await db.query<{ id: number }>("select id from edicoes where boletim_data = $1", [data])).map((r) => r.id);
-  }
+  const edicoes = await edicoesDoBoletim(db, data, values.recompor);
   if (!edicoes.length) {
     log("Nenhuma edição nova desde a última execução; o envio usa o boletim já montado.");
   } else {
