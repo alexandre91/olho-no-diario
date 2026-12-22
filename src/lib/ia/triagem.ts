@@ -7,7 +7,7 @@ import { clienteIa, MODELO_TRIAGEM, somarUso, type Uso } from "./modelos";
 import { classificarPorRegras, corrigirTriagem } from "./regras";
 
 /** Suba quando mudar o prompt ou o esquema: publicações com versão menor são triadas de novo. */
-export const VERSAO_TRIAGEM = 3;
+export const VERSAO_TRIAGEM = 4;
 
 const LIMITE_TEXTO = 6000;
 const LIMITE_LOTE_CARACTERES = 24000;
@@ -66,6 +66,7 @@ Regras:
 - categoria: "fiscal.legislacao" só para normas sobre tributos (ICMS, IPVA, ITCMD, RICMS, benefícios fiscais);
   "financas.orcamento" só para créditos orçamentários e programação financeira. Apostilamento, aditivo, convênio
   e termo de fomento são "contratacao", mesmo quando citam dotação, lei ou plano de trabalho.
+  Ato sobre um servidor (ex.: isenção de imposto de renda por doença grave) é "pessoal", nunca "fiscal".
 - relevancia: "rotina" para atos repetitivos (perícia, licença, férias, diárias, intimação, convocação em lote);
   "normal" para atos comuns; "relevante" para contratos acima de R$ 1 milhão, normas novas, nomeações de direção;
   "destaque" para 1º escalão, leis e decretos com efeito amplo, mudanças tributárias e contratações acima de R$ 10 milhões.

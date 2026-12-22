@@ -157,6 +157,8 @@ export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
 const SUBSTITUICAO_EVENTUAL = /f[ée]rias|aus[êe]ncias?|impedimentos?|afastamentos?|licen[çc]a|viagem|eventua/i;
 const TRIBUTO =
   /\b(ICMS|IPVA|ITCMD|ITD|RICMS|PMPF|CONSEF|tribut[áa]ri[oa]s?|tributos?|impostos?|taxas?|al[íi]quotas?|fisca(l|is)|arrecada[çc][ãa]o|d[íi]vida ativa|receitas? p[úu]blicas?|base de c[áa]lculo|antecipa[çc][ãa]o)/i;
+const TRIBUTO_ESTADUAL = /\b(ICMS|IPVA|ITCMD|ITD|RICMS|PMPF|CONSEF|contribuintes?)\b/i;
+const ATO_DE_SERVIDOR = /imposto de renda|doen[çc]a grave|mol[ée]stia grave|\bmatr[íi]cula\b/i;
 const INSTRUMENTO_DE_CONTRATO = /apostil|termo aditivo|aditivo|prorroga[çc][ãa]o|termo de (fomento|colabora[çc][ãa]o|coopera[çc][ãa]o)|conv[êe]nio/i;
 
 /**
@@ -171,6 +173,11 @@ export function corrigirTriagem(item: ItemTriagem, p: PublicacaoParaTriagem): It
   const ehDecretoOuLei = /^\s*(dec(reto)?|lei)\b/i.test(p.titulo) || /^\s*(decreto|lei)\b/i.test(abertura.split("\n")[1] ?? "");
   if (r.categoria === "pessoal.substituicao" && r.escalao !== "nenhum" && SUBSTITUICAO_EVENTUAL.test(p.texto)) {
     r.escalao = "nenhum";
+  }
+  // Isenção de imposto de renda por doença grave é ato individual de pessoal, não norma tributária.
+  if (r.categoria === "fiscal.legislacao" && ATO_DE_SERVIDOR.test(p.texto) && !TRIBUTO_ESTADUAL.test(p.texto)) {
+    r.categoria = "pessoal.remuneracao";
+    return r;
   }
   const fiscalOuOrcamento = r.categoria === "fiscal.legislacao" || r.categoria.startsWith("financas");
   if (fiscalOuOrcamento && !ehDecretoOuLei && INSTRUMENTO_DE_CONTRATO.test(abertura)) {

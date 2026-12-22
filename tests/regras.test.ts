@@ -96,6 +96,15 @@ describe("travas sobre a classificação da IA", () => {
       .toBe("contratacao.convenio");
   });
 
+  it("isenção de imposto de renda de servidor é pessoal, não legislação fiscal", () => {
+    const p = { id: 1, caminho: ["EXECUTIVO", "SECRETARIA DA ADMINISTRAÇÃO", "Portarias"], titulo: "Portaria Nº 01155305",
+      texto: "resolve DEFERIR a isenção de imposto de renda por doença grave à servidora CHRISTINA, matrícula nº 123." };
+    expect(corrigirTriagem(item({ categoria: "fiscal.legislacao" }), p).categoria).toBe("pessoal.remuneracao");
+    // Norma de ICMS que cita matrícula de contribuinte continua fiscal.
+    const icms = { ...p, texto: "Altera o RICMS e a matrícula de contribuintes do ICMS no cadastro." };
+    expect(corrigirTriagem(item({ categoria: "fiscal.legislacao" }), icms).categoria).toBe("fiscal.legislacao");
+  });
+
   it("decreto orçamentário que cita convênio como fonte continua em finanças", () => {
     const p = { id: 1, caminho: ["EXECUTIVO", "DECRETOS FINANCEIROS"], titulo: "DEC FINANCEIRO 146",
       texto: "DECRETO FINANCEIRO Nº 146\nAbre crédito suplementar com recursos de convênios." };
