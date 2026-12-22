@@ -158,7 +158,9 @@ export async function enviarDia(
     } catch (e) {
       falhas++;
       await registrar("falhou", null, e instanceof Error ? e.message : String(e));
-      log(`Falha no envio para perfil ${perfil.id}: ${e instanceof Error ? e.message : e}`);
+      // O log da rotina é público no GitHub Actions: mensagens do provedor podem citar endereços.
+      const motivo = (e instanceof Error ? e.message : String(e)).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-mail]");
+      log(`Falha no envio para perfil ${perfil.id}: ${motivo}`);
     }
   }
   return { enviados, vazios, falhas };

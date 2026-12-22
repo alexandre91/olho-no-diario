@@ -11,7 +11,7 @@ on:
         description: "Data do boletim (AAAA-MM-DD); vazio = hoje"
         required: false
       apenas_para:
-        description: "Enviar só para este e-mail (teste)"
+        description: "Enviar só para este e-mail (teste; fica mascarado no log)"
         required: false
       agora:
         description: "Enviar já, sem esperar as 7h"
@@ -46,12 +46,17 @@ jobs:
         run: |
           args=()
           if [ -n "$ENTRADA_DATA" ]; then args+=(--data "$ENTRADA_DATA"); fi
-          if [ -n "$ENTRADA_PARA" ]; then args+=(--apenas-para "$ENTRADA_PARA"); fi
+          # O log de um repositório público é público: o e-mail de teste é lido do evento,
+          # e não de env, e mascarado antes de qualquer saída.
+          ENTRADA_PARA=$(jq -r '.inputs.apenas_para // empty' "$GITHUB_EVENT_PATH")
+          if [ -n "$ENTRADA_PARA" ]; then
+            echo "::add-mask::$ENTRADA_PARA"
+            args+=(--apenas-para "$ENTRADA_PARA")
+          fi
           if [ "$ENTRADA_AGORA" = "true" ]; then args+=(--agora); fi
           npm run diario -- "${args[@]}"
         env:
           ENTRADA_DATA: ${{ inputs.data }}
-          ENTRADA_PARA: ${{ inputs.apenas_para }}
           ENTRADA_AGORA: ${{ inputs.agora }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -59,7 +64,6 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
           EMAIL_REMETENTE: ${{ vars.EMAIL_REMETENTE }}
           EMAIL_RESPONDER_PARA: ${{ vars.EMAIL_RESPONDER_PARA }}
-          ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS }}
           RETENCAO_DIAS: ${{ vars.RETENCAO_DIAS }}
       - name: Publicar arquivo
         if: always()

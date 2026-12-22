@@ -59,7 +59,7 @@ Os quatro serviços têm plano gratuito suficiente para começar. Chaves e senha
    `DATABASE_URL`, `SEGREDO_SESSAO` (32+ caracteres aleatórios), `SITE_URL`, `EMAIL_REMETENTE`, `EMAIL_RESPONDER_PARA`, `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `ADMIN_EMAILS`, `RETENCAO_DIAS`. Depois aponte o domínio para a Vercel.
 5. **GitHub.** Em *Settings › Secrets and variables › Actions*:
    - Secrets: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`.
-   - Variables: `SITE_URL`, `EMAIL_REMETENTE`, `EMAIL_RESPONDER_PARA`, `ADMIN_EMAILS`, `RETENCAO_DIAS` e, por último, `ROTINA_ATIVA=true`, que liga a rotina agendada.
+   - Variables: `SITE_URL`, `EMAIL_REMETENTE`, `EMAIL_RESPONDER_PARA`, `RETENCAO_DIAS` e, por último, `ROTINA_ATIVA=true`, que liga a rotina agendada. Variáveis aparecem no log público do Actions: não ponha e-mails pessoais nelas (`ADMIN_EMAILS` fica só na Vercel).
 6. **Primeiro teste.** Em *Actions › Rotina diária › Run workflow*, informe seu e-mail em "Enviar só para este e-mail" e marque "Enviar já".
 7. **Histórico.** Em *Actions › Carga histórica*, rode de `2026-01` até o mês atual. Em "Importar no banco a partir de", informe a data de 120 dias atrás.
 
