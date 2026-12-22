@@ -2,7 +2,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { CATEGORIAS, type Categoria, LISTA_CATEGORIAS } from "../categorias";
 import type { Db } from "../db/conexao";
-import { resumirTexto } from "../texto";
+import { cortarEmFrase, resumirTexto } from "../texto";
 import { clienteIa, MODELO_TRIAGEM, somarUso, type Uso } from "./modelos";
 import { classificarPorRegras } from "./regras";
 
@@ -143,7 +143,7 @@ async function gravar(db: Db, itens: { item: ItemTriagem; hash: string; modelo: 
     modelo,
     versao: versao ?? VERSAO_TRIAGEM,
     categoria: item.categoria,
-    resumo: item.resumo.slice(0, 400),
+    resumo: cortarEmFrase(item.resumo, 500),
     envolve_sefaz: item.envolve_sefaz,
     escalao: ESCALAO[item.escalao],
     relevancia: RELEVANCIA[item.relevancia],

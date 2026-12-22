@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatarValor } from "@/lib/apresentacao";
+import { formatarValor, numeroEdicao, resumoUtil } from "@/lib/apresentacao";
 import type { ConteudoBoletim, ItemBoletim } from "@/lib/boletins/tipos";
 import { dataCurta } from "@/lib/datas";
 
@@ -11,9 +11,9 @@ function Item({ i, comNomes }: { i: ItemBoletim; comNomes: boolean }) {
         {i.titulo}
       </a>{" "}
       <Link href={`/publicacoes/${i.id}`} className="pequeno">
-        (texto aqui)
+        (ler aqui)
       </Link>
-      <div>{i.resumo}</div>
+      {resumoUtil(i) && <div>{resumoUtil(i)}</div>}
       {comNomes && i.pessoas?.length ? (
         <div className="nomes">
           <strong>Nomes:</strong> {i.pessoas.join("; ")}
@@ -38,7 +38,7 @@ export function VisaoConteudo({ c }: { c: ConteudoBoletim }) {
           <span key={e.id}>
             {n > 0 && ", "}
             <a href={e.url} target="_blank" rel="noopener">
-              nº {e.numero}
+              nº {numeroEdicao(e.numero)}
               {e.suplemento ? " (suplemento)" : ""} de {dataCurta(e.data)}
             </a>
           </span>

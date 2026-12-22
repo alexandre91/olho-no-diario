@@ -1,4 +1,4 @@
-import { formatarValor } from "../apresentacao";
+import { formatarValor, numeroEdicao, resumoUtil } from "../apresentacao";
 import type { ConteudoBoletim, ItemBoletim, SecaoComposta } from "../boletins/tipos";
 import { config } from "../config";
 import { dataCurta, dataPorExtenso } from "../datas";
@@ -71,8 +71,22 @@ function nomes(i: ItemBoletim, max: number): string {
 function itemHtml(i: ItemBoletim, comNomes: boolean): string {
   const m = meta(i);
   const n = comNomes ? nomes(i, MAX_NOMES_EMAIL) : "";
-  return `<p style="margin:0 0 14px"><a href="${h(i.url)}" style="font-weight:600;color:${COR.link};text-decoration:none">${h(i.titulo)}</a><br>
-<span>${h(i.resumo)}</span>${n ? `<br><span style="font-size:14px"><b>Nomes:</b> ${h(n)}</span>` : ""}${m ? `<br><span style="color:${COR.suave};font-size:13px">${h(m)}</span>` : ""}</p>`;
+  const resumo = resumoUtil(i);
+  const integra = `<a href="${h(i.url)}" style="color:${COR.link}">Íntegra no DOE</a>`;
+  return `<p style="margin:0 0 16px"><a href="${h(i.url)}" style="font-weight:600;color:${COR.link};text-decoration:none">${h(i.titulo)}</a>${resumo ? `<br>
+<span>${h(resumo)}</span>` : ""}${n ? `<br><span style="font-size:14px"><b>Nomes:</b> ${h(n)}</span>` : ""}<br><span style="color:${COR.suave};font-size:13px">${m ? `${h(m)} · ` : ""}${integra}</span></p>`;
+}
+
+function itemTexto(i: ItemBoletim, comNomes: boolean): string {
+  const resumo = resumoUtil(i);
+  const n = comNomes ? nomes(i, MAX_NOMES_EMAIL) : "";
+  return `- ${i.titulo}${resumo ? `\n  ${resumo}` : ""}${n ? `\n  Nomes: ${n}` : ""}\n  Íntegra no DOE: ${i.url}`;
+}
+
+type EdicaoDoe = ConteudoBoletim["edicoes"][number];
+
+function rotuloEdicao(e: EdicaoDoe): string {
+  return `nº ${numeroEdicao(e.numero)}${e.suplemento ? " (suplemento)" : ""}, de ${dataCurta(e.data).slice(0, 5)}`;
 }
 
 function secaoHtml(s: SecaoComposta, urlWeb: string): string {
@@ -140,10 +154,7 @@ function boletimTexto(c: ConteudoBoletim): string {
       linhas.push((s.contagem ?? []).map((x) => `${x.rotulo} (${x.n})`).join(", "));
       continue;
     }
-    for (const i of s.itens.slice(0, MAX_ITENS_EMAIL)) {
-      const n = s.modo === "pessoal" ? nomes(i, MAX_NOMES_EMAIL) : "";
-      linhas.push(`- ${i.titulo}\n  ${i.resumo}${n ? `\n  Nomes: ${n}` : ""}\n  ${i.url}`);
-    }
+    for (const i of s.itens.slice(0, MAX_ITENS_EMAIL)) linhas.push(itemTexto(i, s.modo === "pessoal"));
     if (s.total > MAX_ITENS_EMAIL) linhas.push(`  … e mais ${s.total - MAX_ITENS_EMAIL}: ${urlEdicaoBoletim(c.boletim.slug, c.data)}`);
   }
   return linhas.join("\n");
@@ -158,9 +169,8 @@ export function emailDiario(opcoes: {
   const { data, conteudos, alertas } = opcoes;
   const todos = [...alertas, ...conteudos];
   const edicoes = new Map(todos.flatMap((c) => c.edicoes).map((e) => [e.id, e]));
-  const descEdicoes = [...edicoes.values()]
-    .map((e) => `nº ${e.numero}${e.suplemento ? " (suplemento)" : ""} de ${dataCurta(e.data)}`)
-    .join(", ");
+  const listaEdicoes = [...edicoes.values()].sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+  const descEdicoes = listaEdicoes.map(rotuloEdicao).join(", ");
   const primeiro = todos.flatMap((c) => c.destaques)[0];
   const totalItens = todos.reduce((n, c) => n + c.total_itens, 0);
   const assunto = primeiro
@@ -183,7 +193,12 @@ export function emailDiario(opcoes: {
         })
         .join("")}`
     : "";
-  const corpo = blocoAlertas + conteudos.map((c) => boletimHtml(c, multiplos)).join("");
+  const blocoDoe = listaEdicoes.length
+    ? `<p style="margin:18px 0 6px;padding:10px 14px;background:${COR.caixa};border-radius:6px;font-size:14px"><b>DOE completo:</b> ${listaEdicoes
+        .map((e) => `<a href="${h(e.url)}" style="color:${COR.link}">${h(rotuloEdicao(e))}</a>`)
+        .join(" · ")}</p>`
+    : "";
+  const corpo = blocoDoe + blocoAlertas + conteudos.map((c) => boletimHtml(c, multiplos)).join("");
   const rodape = `${h(AVISO_NAO_OFICIAL)}<br><br>
 Você recebe este e-mail porque se inscreveu no Olho no Diário.
 <a href="${h(urlPainel)}" style="color:${COR.suave}">Gerenciar boletins e alertas</a> ·
@@ -191,9 +206,9 @@ Você recebe este e-mail porque se inscreveu no Olho no Diário.
 
   const texto = [
     `Olho no Diário — ${titulo}`,
-    "",
+    listaEdicoes.map((e) => `DOE completo ${rotuloEdicao(e)}: ${e.url}`).join("\n"),
     ...alertas.map((a) =>
-      [`== Alerta: ${a.boletim.titulo} ==`, ...a.secoes.flatMap((s) => s.itens.map((i) => `- ${i.titulo}\n  ${i.resumo}\n  ${i.url}`))].join("\n"),
+      [`== Alerta: ${a.boletim.titulo} ==`, ...a.secoes.flatMap((s) => s.itens.map((i) => itemTexto(i, true)))].join("\n"),
     ),
     ...conteudos.map(boletimTexto),
     "",

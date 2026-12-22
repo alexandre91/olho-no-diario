@@ -17,6 +17,14 @@ on:
         description: "Enviar já, sem esperar as 7h"
         type: boolean
         default: false
+      recompor:
+        description: "Refazer triagem e boletim do dia (ex.: depois de ligar a IA)"
+        type: boolean
+        default: false
+      reenviar:
+        description: "Enviar de novo a quem já recebeu o boletim do dia"
+        type: boolean
+        default: false
 
 concurrency:
   group: rotina-diaria
@@ -55,10 +63,14 @@ jobs:
             args+=(--apenas-para "$ENTRADA_PARA")
           fi
           if [ "$ENTRADA_AGORA" = "true" ]; then args+=(--agora); fi
+          if [ "$ENTRADA_RECOMPOR" = "true" ]; then args+=(--recompor); fi
+          if [ "$ENTRADA_REENVIAR" = "true" ]; then args+=(--reenviar); fi
           npm run diario -- "${args[@]}"
         env:
           ENTRADA_DATA: ${{ inputs.data }}
           ENTRADA_AGORA: ${{ inputs.agora }}
+          ENTRADA_RECOMPOR: ${{ inputs.recompor }}
+          ENTRADA_REENVIAR: ${{ inputs.reenviar }}
           # O DOE recusa conexões de fora do Brasil: a coleta passa pelo site, na Vercel em São Paulo.
           DOE_RELAY_URL: ${{ vars.SITE_URL && format('{0}/api/interno/doe', vars.SITE_URL) || '' }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

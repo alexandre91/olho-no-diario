@@ -131,6 +131,14 @@ describe("rotina diária", () => {
     expect(m.html).toContain("R$ 4,24 mi");
     expect(m.texto).toContain("Descadastrar: https://olhonodiario.com.br/descadastro?t=tk");
     expect(m.html).not.toMatch(/undefined|null/);
+    // Link para a edição inteira do DOE e para a íntegra de cada ato.
+    expect(m.html).toContain("DOE completo:");
+    expect(m.html).toContain('href="https://dool.egba.ba.gov.br/ver-html/23035/#e:23035"');
+    expect(m.html).toContain("nº 24.544, de 22/12");
+    expect(m.html).toContain("Íntegra no DOE");
+    expect(m.texto).toContain("DOE completo nº 24.544, de 22/12: https://dool.egba.ba.gov.br/ver-html/23035/#e:23035");
+    expect(m.texto).toContain("Íntegra no DOE: https://dool.egba.ba.gov.br/apifront/portal/edicoes/publicacoes_ver_conteudo/1377866");
+    expect(m.html).not.toMatch(/\p{L}…/u);
   });
 
   it("entrega às 7h da Bahia", () => {

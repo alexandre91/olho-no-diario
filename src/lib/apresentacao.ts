@@ -26,6 +26,17 @@ export function unidadeDoEdital(titulo: string, texto: string, unidades: string[
   return linha ? limitar(linha.trim().toUpperCase(), 60) : "SEFAZ";
 }
 
+/** O resumo, ou vazio quando só repete o título (comum nos atos sem texto além do cabeçalho). */
+export function resumoUtil(i: { titulo: string; resumo: string }): string {
+  const limpo = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+  return limpo(i.resumo) === limpo(i.titulo) ? "" : i.resumo;
+}
+
+/** Número de edição como o DOE mostra: 24.544. */
+export function numeroEdicao(n: number): string {
+  return n.toLocaleString("pt-BR");
+}
+
 export function formatarValor(v: number): string {
   if (v >= 1e9) return `R$ ${(v / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bi`;
   if (v >= 1e6) return `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi`;

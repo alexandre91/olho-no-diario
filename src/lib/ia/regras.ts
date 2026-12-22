@@ -1,4 +1,5 @@
 import type { Categoria } from "../categorias";
+import { cortarEmFrase } from "../texto";
 import type { ItemTriagem, PublicacaoParaTriagem } from "./triagem";
 
 /**
@@ -37,10 +38,67 @@ function valorPrincipal(texto: string): number | null {
   return Number.isFinite(v) ? v : null;
 }
 
-function primeiraFrase(titulo: string, texto: string): string {
-  const linhas = texto.split("\n").map((l) => l.trim()).filter((l) => l.length > 20);
-  const base = linhas.find((l) => /resolve|nomear|exonerar|contrat|objeto|homolog|convoca|torna p[úu]blico|altera|disp[õo]e/i.test(l)) ?? linhas[0] ?? titulo;
-  return base.length > 200 ? `${base.slice(0, 197)}…` : base;
+/** Tamanho máximo do resumo sem IA: o bastante para o essencial do ato, cortado sempre no fim de uma frase. */
+export const LIMITE_RESUMO_REGRA = 500;
+
+const ACAO =
+  /\b(resolve|nomear|exonerar|designar|dispensar|convoca|contrat|objeto|homolog|torna p[úu]blico|intima|notifica|cientifica|altera|disp[õo]e|fica[mr]?|autoriza|aprova|institui)/i;
+const CAMPO_DE_EXTRATO =
+  /^\s*(\d+\s*[.)-]\s*)?(contratad[ao]|empresa|credor|favorecid[ao]|objeto|valor|prazo|vig[êe]ncia|finalidade)\b/i;
+
+function semAcento(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+}
+
+/** Extratos de contrato ("Contratante: ...; Contratada: ...; Objeto: ...; Valor: ..."): só os campos que importam. */
+function resumoDeExtrato(linha: string): string | null {
+  const partes = linha.split(";").map((p) => p.trim());
+  const campos = partes
+    .filter((p) => CAMPO_DE_EXTRATO.test(p))
+    .map((p) => p.replace(/^\s*\d+\s*[.)-]\s*/, ""))
+    .map((p) => (/^valor/i.test(p) ? (p.match(/^.*?R\$\s*[\d.]+,\d{2}/)?.[0] ?? p) : p));
+  return campos.length >= 2 ? `${campos.join("; ")}.` : null;
+}
+
+/** Nomes em tabela logo após um "o(s) servidor(es):" (coluna em maiúsculas, sem números). */
+function nomesEmTabela(linhas: string[]): string[] {
+  const nomes: string[] = [];
+  for (const l of linhas) {
+    if (!l.includes("|")) break;
+    for (const c of l.split("|").map((x) => x.trim())) {
+      if (/^[A-ZÀ-Ý][A-ZÀ-Ý'´`. -]+$/.test(c) && c.split(/\s+/).length >= 2) nomes.push(c);
+    }
+  }
+  return nomes;
+}
+
+/** Resumo sem IA: o dispositivo principal do ato (art. 1º, "resolve ...", campos do extrato), sem preâmbulo. */
+export function resumoPorRegra(titulo: string, texto: string): string {
+  const linhas = texto.split("\n").map((l) => l.replace(/\s+/g, " ").trim());
+  const tituloNorm = semAcento(titulo);
+  const uteis = linhas
+    .map((l, i) => ({ l, i }))
+    .filter(
+      ({ l }) =>
+        l.length >= 30 && /\p{Ll}/u.test(l) && !l.includes("|") && !/^considerando/i.test(l) && semAcento(l) !== tituloNorm,
+    );
+  const escolhida = uteis.find(({ l }) => /^art\.?\s*1/i.test(l)) ?? uteis.find(({ l }) => ACAO.test(l)) ?? uteis[0];
+  if (!escolhida) return cortarEmFrase(titulo, LIMITE_RESUMO_REGRA);
+
+  let base = escolhida.l;
+  const extrato = resumoDeExtrato(base);
+  if (extrato) return cortarEmFrase(extrato, LIMITE_RESUMO_REGRA);
+
+  base = base.replace(/^art\.?\s*1\s*[º°o]?\s*[-–.]?\s*/i, "");
+  const dispositivo = base.match(/\bno uso d.{0,300}?\b(resolve[mr]?|decreta)\b\s*:?\s*(.*)$/i);
+  if (dispositivo && dispositivo[2].length >= 20) base = dispositivo[2];
+  if (base.endsWith(":")) {
+    const nomes = nomesEmTabela(linhas.slice(escolhida.i + 1).filter(Boolean));
+    base = nomes.length
+      ? `${base} ${nomes.slice(0, 10).join("; ")}${nomes.length > 10 ? ` e mais ${nomes.length - 10}` : ""}.`
+      : `${base.slice(0, -1)}.`;
+  }
+  return cortarEmFrase(base.charAt(0).toUpperCase() + base.slice(1), LIMITE_RESUMO_REGRA);
 }
 
 export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
@@ -84,7 +142,7 @@ export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
   return {
     id: p.id,
     categoria,
-    resumo: primeiraFrase(p.titulo, p.texto),
+    resumo: resumoPorRegra(p.titulo, p.texto),
     envolve_sefaz: sefaz,
     escalao,
     relevancia: valor && valor >= 1e6 ? "relevante" : escalao !== "nenhum" ? "relevante" : "normal",

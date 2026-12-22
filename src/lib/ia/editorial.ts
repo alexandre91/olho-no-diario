@@ -1,7 +1,7 @@
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Redator } from "../boletins/compor";
-import { resumirTexto } from "../texto";
+import { cortarEmFrase, resumirTexto } from "../texto";
 import { BETA_FALLBACK, clienteIa, MODELO_EDITORIAL, somarUso, type Uso } from "./modelos";
 
 const EditorialSchema = z.object({
@@ -73,7 +73,7 @@ export function redatorClaude(uso: Uso): Redator {
     if (!r) throw new Error("Resposta sem conteúdo estruturado");
     return {
       destaques: r.destaques.slice(0, 5),
-      resumos: new Map(r.resumos.map((x) => [x.id, x.resumo.slice(0, 400)])),
+      resumos: new Map(r.resumos.map((x) => [x.id, cortarEmFrase(x.resumo, 500)])),
     };
   };
 }
