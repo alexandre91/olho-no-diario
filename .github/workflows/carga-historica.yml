@@ -1,0 +1,98 @@
+name: Carga histórica
+
+# Coleta um intervalo de datas para o arquivo (ramo dados), mês a mês, sem IA.
+# Opcionalmente importa no banco as edições dentro da retenção.
+on:
+  workflow_dispatch:
+    inputs:
+      de:
+        description: "Primeiro mês (AAAA-MM)"
+        required: true
+        default: "2026-01"
+      ate:
+        description: "Último mês (AAAA-MM)"
+        required: true
+        default: "2026-12"
+      importar_desde:
+        description: "Importar no banco a partir desta data (AAAA-MM-DD); vazio = não importar"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: carga-historica
+  cancel-in-progress: false
+
+jobs:
+  meses:
+    runs-on: ubuntu-latest
+    outputs:
+      lista: ${{ steps.m.outputs.lista }}
+    steps:
+      - id: m
+        env:
+          DE: ${{ inputs.de }}
+          ATE: ${{ inputs.ate }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          de, ate = os.environ["DE"], os.environ["ATE"]
+          assert re.fullmatch(r"\d{4}-\d{2}", de) and re.fullmatch(r"\d{4}-\d{2}", ate), "use AAAA-MM"
+          a, m = map(int, de.split("-")); fa, fm = map(int, ate.split("-"))
+          meses = []
+          while (a, m) <= (fa, fm):
+              meses.append(f"{a:04d}-{m:02d}"); m += 1
+              if m == 13: a, m = a + 1, 1
+          print("lista=" + json.dumps(meses))
+          PY
+
+  coletar:
+    needs: meses
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      max-parallel: 1 # uma coleta por vez, para não pesar no servidor do DOE
+      fail-fast: false
+      matrix:
+        mes: ${{ fromJson(needs.meses.outputs.lista) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: scripts/ci/preparar-arquivo.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Coletar ${{ matrix.mes }}
+        run: |
+          inicio="${{ matrix.mes }}-01"
+          fim=$(date -d "$inicio +1 month -1 day" +%F)
+          hoje=$(TZ=America/Bahia date +%F)
+          [[ "$fim" > "$hoje" ]] && fim="$hoje"
+          npm run coletar -- --de "$inicio" --ate "$fim" --sem-banco
+      - name: Publicar arquivo
+        if: always()
+        run: scripts/ci/publicar-arquivo.sh "Carga histórica ${{ matrix.mes }}"
+
+  importar:
+    needs: coletar
+    if: ${{ inputs.importar_desde != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: scripts/ci/preparar-arquivo.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run migrar && npm run importar -- --de "$DESDE"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DESDE: ${{ inputs.importar_desde }}

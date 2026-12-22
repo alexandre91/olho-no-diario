@@ -1,0 +1,43 @@
+{
+  "name": "olho-no-diario",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Boletim aberto e personalizável do Diário Oficial do Estado da Bahia (não oficial).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coletar": "tsx scripts/coletar.ts",
+    "importar": "tsx scripts/importar-arquivo.ts",
+    "migrar": "tsx scripts/migrar.ts",
+    "triar": "tsx scripts/triar.ts",
+    "diario": "tsx scripts/diario.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
+    "cheerio": "^1.0.0",
+    "jose": "^6.3.1",
+    "next": "^16.5.3",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resend": "^6.50.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

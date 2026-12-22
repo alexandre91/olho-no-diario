@@ -1,0 +1,66 @@
+name: Rotina diária
+
+on:
+  schedule:
+    # 05h e 06h na Bahia (UTC−3). A segunda execução só age se a primeira atrasou ou falhou: a rotina é idempotente.
+    - cron: "0 8 * * *"
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "Data do boletim (AAAA-MM-DD); vazio = hoje"
+        required: false
+      apenas_para:
+        description: "Enviar só para este e-mail (teste)"
+        required: false
+      agora:
+        description: "Enviar já, sem esperar as 7h"
+        type: boolean
+        default: false
+
+concurrency:
+  group: rotina-diaria
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  diario:
+    # Agendada só depois de configurados os segredos (variável ROTINA_ATIVA = true); manual sempre.
+    if: ${{ vars.ROTINA_ATIVA == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Arquivo (ramo dados)
+        run: scripts/ci/preparar-arquivo.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Coleta, triagem, composição e envio
+        run: |
+          args=()
+          if [ -n "$ENTRADA_DATA" ]; then args+=(--data "$ENTRADA_DATA"); fi
+          if [ -n "$ENTRADA_PARA" ]; then args+=(--apenas-para "$ENTRADA_PARA"); fi
+          if [ "$ENTRADA_AGORA" = "true" ]; then args+=(--agora); fi
+          npm run diario -- "${args[@]}"
+        env:
+          ENTRADA_DATA: ${{ inputs.data }}
+          ENTRADA_PARA: ${{ inputs.apenas_para }}
+          ENTRADA_AGORA: ${{ inputs.agora }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          EMAIL_REMETENTE: ${{ vars.EMAIL_REMETENTE }}
+          EMAIL_RESPONDER_PARA: ${{ vars.EMAIL_RESPONDER_PARA }}
+          ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS }}
+          RETENCAO_DIAS: ${{ vars.RETENCAO_DIAS }}
+      - name: Publicar arquivo
+        if: always()
+        run: scripts/ci/publicar-arquivo.sh "Coleta diária"

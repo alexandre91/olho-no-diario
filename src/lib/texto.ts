@@ -1,0 +1,26 @@
+/** Minúsculas, sem acentos e com espaços simples: base da busca e dos filtros. */
+export function normalizar(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}$%§º°ª/.,;:()\-\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Texto a indexar para busca, com limite para não estourar o tsvector em publicações enormes. */
+export function textoDeBusca(partes: string[], limite = 200_000): string {
+  return normalizar(partes.join(" \n ")).slice(0, limite);
+}
+
+export function resumirTexto(texto: string, limite: number): string {
+  if (texto.length <= limite) return texto;
+  const corte = texto.slice(0, limite);
+  const ultimoEspaco = corte.lastIndexOf(" ");
+  return `${corte.slice(0, ultimoEspaco > limite * 0.8 ? ultimoEspaco : limite)}…`;
+}
+
+export function escaparHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
