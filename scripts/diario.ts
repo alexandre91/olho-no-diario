@@ -50,7 +50,7 @@ try {
     edicoes = (await db.query<{ id: number }>("select id from edicoes where boletim_data = $1", [data])).map((r) => r.id);
   }
   if (!edicoes.length) {
-    log("Nenhuma edição nova para o boletim de hoje. Nada a enviar.");
+    log("Nenhuma edição nova desde a última execução; o envio usa o boletim já montado.");
   } else {
     log(`Edições do boletim de ${data}: ${edicoes.join(", ")}`);
     const uso: Uso = { entrada: 0, saida: 0, cache: 0 };
