@@ -7,7 +7,7 @@ import { clienteIa, MODELO_TRIAGEM, somarUso, type Uso } from "./modelos";
 import { classificarPorRegras } from "./regras";
 
 /** Suba quando mudar o prompt ou o esquema: publicações com versão menor são triadas de novo. */
-export const VERSAO_TRIAGEM = 1;
+export const VERSAO_TRIAGEM = 2;
 
 const LIMITE_TEXTO = 6000;
 const LIMITE_LOTE_CARACTERES = 24000;
@@ -54,6 +54,8 @@ Regras:
 - envolve_sefaz: true se o ato é da Secretaria da Fazenda (SEFAZ) ou a afeta diretamente: servidor, cargo, unidade,
   contrato, convênio ou norma da SEFAZ, inclusive quando publicado por outro órgão (decreto do Governador, SAEB, PGE).
   Citação de passagem (ex.: "ouvida a SEFAZ" numa portaria de outro tema) não conta, salvo se a SEFAZ tem papel no ato.
+  Se o texto não cita a SEFAZ, a Secretaria da Fazenda nem uma unidade dela, é false: ato de pessoal de outra
+  secretaria (SESAB, SAEB etc.) não envolve a SEFAZ.
 - escalao (só para nomeação, exoneração e substituição; nos demais casos "nenhum"):
   "primeiro" = secretário de Estado, procurador-geral, controlador-geral, comandante-geral, delegado-geral,
   dirigente máximo de autarquia, fundação ou empresa estatal;

@@ -38,9 +38,10 @@ export function filtroVazio(f: Filtro): boolean {
 const SQL_NORMALIZAR = (expr: string) =>
   `translate(lower(${expr}), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')`;
 
+/** Indício no texto de que o ato toca a SEFAZ: órgão, nome, sigla ou unidade fazendária. */
 const SEFAZ_DETERMINISTICO = `(p.orgao = 'SECRETARIA DA FAZENDA'
-  or p.busca @@ phraseto_tsquery('portuguese', 'secretaria da fazenda')
-  or p.busca @@ to_tsquery('portuguese', 'sefaz'))`;
+  or p.busca @@ to_tsquery('portuguese', 'fazenda | sefaz | infaz | ifmt | consef | fazendaria | fazendario')
+  or p.busca @@ phraseto_tsquery('portuguese', 'administracao tributaria'))`;
 
 /**
  * Converte o filtro numa condição SQL sobre `publicacoes p left join enriquecimentos e`.
@@ -68,7 +69,8 @@ export function filtroParaSql(f: Filtro, params: unknown[]): string {
   }
   if (f.escalao_max !== null) partes.push(`(e.escalao is not null and e.escalao <= ${p(f.escalao_max)}::int)`);
   if (f.envolve_sefaz !== null) {
-    const cond = `(coalesce(e.envolve_sefaz, false) or (e.publicacao_id is null and ${SEFAZ_DETERMINISTICO}))`;
+    // A IA às vezes marca atos de outros órgãos sem relação com a SEFAZ: vale só com indício no texto.
+    const cond = `(coalesce(e.envolve_sefaz, true) and ${SEFAZ_DETERMINISTICO})`;
     partes.push(f.envolve_sefaz ? cond : `not ${cond}`);
   }
   for (const t of f.termos_todos) partes.push(frase(t));

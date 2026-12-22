@@ -77,6 +77,23 @@ describe("triagem", () => {
 describe("composição do Boletim SEFAZ", () => {
   const sefaz = BOLETINS_PRONTOS.find((b) => b.slug === "sefaz")!;
 
+  it("ignora ato de outro órgão que a IA marcou como da SEFAZ sem indício no texto", async () => {
+    const [alvo] = await db.query<{ id: number; categoria: string }>(
+      `select p.id, e.categoria from publicacoes p join enriquecimentos e on e.publicacao_id = p.id
+       where p.edicao_id = 23035 and p.caderno = 'EXECUTIVO' and p.orgao <> 'SECRETARIA DA FAZENDA'
+         and p.texto !~* 'fazenda|sefaz' order by p.id limit 1`,
+    );
+    await db.query("update enriquecimentos set envolve_sefaz = true, categoria = 'pessoal.licenca' where publicacao_id = $1", [
+      alvo.id,
+    ]);
+    const c = await comporBoletim(db, sefaz, "2026-12-22", [23035]);
+    expect(c.secoes.flatMap((x) => x.itens).map((i) => i.id)).not.toContain(alvo.id);
+    await db.query("update enriquecimentos set envolve_sefaz = false, categoria = $2 where publicacao_id = $1", [
+      alvo.id,
+      alvo.categoria,
+    ]);
+  });
+
   it("distribui as publicações nas seções, sem repetir", async () => {
     const c = await comporBoletim(db, sefaz, "2026-12-22", [23035]);
     const secao = (id: string) => c.secoes.find((s) => s.id === id)!;
