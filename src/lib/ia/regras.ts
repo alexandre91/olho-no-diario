@@ -153,3 +153,31 @@ export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
     valor_total: valor,
   };
 }
+
+const SUBSTITUICAO_EVENTUAL = /f[ée]rias|aus[êe]ncias?|impedimentos?|afastamentos?|licen[çc]a|viagem|eventua/i;
+const TRIBUTO =
+  /\b(ICMS|IPVA|ITCMD|ITD|RICMS|PMPF|CONSEF|tribut[áa]ri[oa]s?|tributos?|impostos?|taxas?|al[íi]quotas?|fisca(l|is)|arrecada[çc][ãa]o|d[íi]vida ativa|receitas? p[úu]blicas?|base de c[áa]lculo|antecipa[çc][ãa]o)/i;
+const INSTRUMENTO_DE_CONTRATO = /apostil|termo aditivo|aditivo|prorroga[çc][ãa]o|termo de (fomento|colabora[çc][ãa]o|coopera[çc][ãa]o)|conv[êe]nio/i;
+
+/**
+ * Travas por regra sobre a classificação da IA, para erros que ela repete:
+ * substituição em férias ou "ausências e impedimentos" não é mudança de escalão;
+ * norma tributária precisa citar tributo; apostilamento, aditivo e convênio são contratação, não orçamento.
+ */
+export function corrigirTriagem(item: ItemTriagem, p: PublicacaoParaTriagem): ItemTriagem {
+  const r = { ...item };
+  // Só o título e a primeira linha: decreto orçamentário pode citar "convênios" como fonte de recursos.
+  const abertura = `${p.titulo}\n${p.texto.trimStart().split("\n")[0].slice(0, 300)}`;
+  const ehDecretoOuLei = /^\s*(dec(reto)?|lei)\b/i.test(p.titulo) || /^\s*(decreto|lei)\b/i.test(abertura.split("\n")[1] ?? "");
+  if (r.categoria === "pessoal.substituicao" && r.escalao !== "nenhum" && SUBSTITUICAO_EVENTUAL.test(p.texto)) {
+    r.escalao = "nenhum";
+  }
+  const fiscalOuOrcamento = r.categoria === "fiscal.legislacao" || r.categoria.startsWith("financas");
+  if (fiscalOuOrcamento && !ehDecretoOuLei && INSTRUMENTO_DE_CONTRATO.test(abertura)) {
+    r.categoria = /apostil|aditivo|prorroga/i.test(abertura) ? "contratacao.aditivo" : "contratacao.convenio";
+  } else if (r.categoria === "fiscal.legislacao" && !TRIBUTO.test(`${p.titulo}\n${p.texto}`)) {
+    r.categoria = "administrativo.outros";
+  }
+  return r;
+}
+

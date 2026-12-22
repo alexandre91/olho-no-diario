@@ -4,10 +4,10 @@ import { CATEGORIAS, type Categoria, LISTA_CATEGORIAS } from "../categorias";
 import type { Db } from "../db/conexao";
 import { cortarEmFrase, resumirTexto } from "../texto";
 import { clienteIa, MODELO_TRIAGEM, somarUso, type Uso } from "./modelos";
-import { classificarPorRegras } from "./regras";
+import { classificarPorRegras, corrigirTriagem } from "./regras";
 
 /** Suba quando mudar o prompt ou o esquema: publicações com versão menor são triadas de novo. */
-export const VERSAO_TRIAGEM = 2;
+export const VERSAO_TRIAGEM = 3;
 
 const LIMITE_TEXTO = 6000;
 const LIMITE_LOTE_CARACTERES = 24000;
@@ -62,6 +62,10 @@ Regras:
   "segundo" = subsecretário, chefe de gabinete, superintendente, diretor-geral, diretor ou presidente de autarquia,
   fundação ou estatal, coordenador-executivo e cargos equivalentes de direção superior;
   demais cargos (diretores de unidade, coordenadores, gerentes, assessores, funções) = "nenhum".
+  Substituição eventual (férias, "ausências e impedimentos", licença, viagem) é sempre "nenhum".
+- categoria: "fiscal.legislacao" só para normas sobre tributos (ICMS, IPVA, ITCMD, RICMS, benefícios fiscais);
+  "financas.orcamento" só para créditos orçamentários e programação financeira. Apostilamento, aditivo, convênio
+  e termo de fomento são "contratacao", mesmo quando citam dotação, lei ou plano de trabalho.
 - relevancia: "rotina" para atos repetitivos (perícia, licença, férias, diárias, intimação, convocação em lote);
   "normal" para atos comuns; "relevante" para contratos acima de R$ 1 milhão, normas novas, nomeações de direção;
   "destaque" para 1º escalão, leis e decretos com efeito amplo, mudanças tributárias e contratações acima de R$ 10 milhões.
@@ -232,7 +236,10 @@ export async function triarEdicoes(
     const esperados = new Set(lote.map((p) => p.id));
     // O modelo às vezes repete um item no lote: vale a primeira ocorrência.
     const vistos = new Set<number>();
-    const validos = itens.filter((i) => esperados.has(i.id) && !vistos.has(i.id) && Boolean(vistos.add(i.id)));
+    const porId = new Map(lote.map((p) => [p.id, p]));
+    const validos = itens
+      .filter((i) => esperados.has(i.id) && !vistos.has(i.id) && Boolean(vistos.add(i.id)))
+      .map((i) => corrigirTriagem(i, porId.get(i.id)!));
     await gravar(
       db,
       validos.map((item) => ({ item, hash: hashes.get(item.id)!, modelo: MODELO_TRIAGEM })),

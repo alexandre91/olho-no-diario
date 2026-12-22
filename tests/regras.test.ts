@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classificarPorRegras, resumoPorRegra } from "@/lib/ia/regras";
+import { classificarPorRegras, corrigirTriagem, resumoPorRegra } from "@/lib/ia/regras";
+import type { ItemTriagem } from "@/lib/ia/triagem";
 import { cortarEmFrase } from "@/lib/texto";
 import { edicaoDeTeste } from "./apoio";
 
@@ -70,3 +71,42 @@ describe("resumo sem IA", () => {
     expect(cortarEmFrase(t, 500)).toBe(t);
   });
 });
+
+describe("travas sobre a classificação da IA", () => {
+  const item = (x: Partial<ItemTriagem>): ItemTriagem => ({
+    id: 1, categoria: "administrativo.outros", resumo: "r", envolve_sefaz: false, escalao: "nenhum", relevancia: "normal",
+    unidades_sefaz: [], pessoas: [], total_pessoas: 0, empresas: [], valor_total: null, ...x,
+  });
+
+  it("substituição em ausências e impedimentos não é escalão", () => {
+    const p = { id: 1, caminho: ["EXECUTIVO", "SECRETARIA DA SEGURANÇA PÚBLICA", "Portarias"], titulo: "ATO DO SECRETÁRIO",
+      texto: "RESOLVE: designar FÁBIO, Coordenador Executivo, para substituir DANIEL, Chefe de Gabinete, em suas ausências e impedimentos." };
+    expect(corrigirTriagem(item({ categoria: "pessoal.substituicao", escalao: "segundo" }), p).escalao).toBe("nenhum");
+    // Nomeação continua valendo.
+    const n = { ...p, texto: "resolve nomear FULANO para o cargo de Chefe de Gabinete" };
+    expect(corrigirTriagem(item({ categoria: "pessoal.nomeacao", escalao: "segundo" }), n).escalao).toBe("segundo");
+  });
+
+  it("apostilamento de termo de fomento não é legislação fiscal", () => {
+    const p = { id: 1, caminho: ["EXECUTIVO", "SECRETARIA DO TRABALHO, EMPREGO, RENDA E ESPORTE", "SUDESB", "Outros"],
+      titulo: "Apostilamento 176-2026 FAFEB",
+      texto: "Resumo do Termo de Apostilamento nº 176/2026 ao Termo de Fomento nº 101/2026. Com fundamento no art. 57 da Lei nº 13.019/2014, resolve a SUDESB apostilar o Plano de Trabalho." };
+    expect(corrigirTriagem(item({ categoria: "fiscal.legislacao" }), p).categoria).toBe("contratacao.aditivo");
+    expect(corrigirTriagem(item({ categoria: "financas.orcamento" }), { ...p, titulo: "Convênio 3", texto: "Termo de Convênio com dotação orçamentária" }).categoria)
+      .toBe("contratacao.convenio");
+  });
+
+  it("decreto orçamentário que cita convênio como fonte continua em finanças", () => {
+    const p = { id: 1, caminho: ["EXECUTIVO", "DECRETOS FINANCEIROS"], titulo: "DEC FINANCEIRO 146",
+      texto: "DECRETO FINANCEIRO Nº 146\nAbre crédito suplementar com recursos de convênios." };
+    expect(corrigirTriagem(item({ categoria: "financas.orcamento" }), p).categoria).toBe("financas.orcamento");
+  });
+
+  it("legislação fiscal sem tributo cai para administrativo; com tributo fica", () => {
+    const sem = { id: 1, caminho: ["EXECUTIVO"], titulo: "DECRETO", texto: "Homologa situação de emergência no Município." };
+    expect(corrigirTriagem(item({ categoria: "fiscal.legislacao" }), sem).categoria).toBe("administrativo.outros");
+    const com = { ...sem, texto: "Altera a Instrução Normativa que fixa o PMPF para a antecipação do ICMS." };
+    expect(corrigirTriagem(item({ categoria: "fiscal.legislacao" }), com).categoria).toBe("fiscal.legislacao");
+  });
+});
+

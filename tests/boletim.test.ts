@@ -30,6 +30,7 @@ const classificadorFalso: ClassificadorLote = async (pubs) =>
     else if (caminho.includes("RECONHECIMENTO DE DÉBITO")) categoria = "contratacao.pagamento";
     else if (caminho.startsWith("LICITAÇÕES")) categoria = "contratacao.contrato";
     else if (p.id === 1378023) categoria = "pessoal.nomeacao";
+    else if (p.id === 1377910) categoria = "fiscal.legislacao"; // erro típico do modelo, corrigido pelas travas
     return {
       id: p.id,
       categoria,
@@ -68,6 +69,9 @@ describe("triagem", () => {
     expect(chamadas).toBeGreaterThan(30);
     const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from enriquecimentos");
     expect(n).toBe(478);
+    // As travas por regra valem sobre a resposta do modelo: o decreto de emergência não vira norma tributária.
+    const [d] = await db.query<{ categoria: string }>("select categoria from enriquecimentos where publicacao_id = 1377910");
+    expect(d.categoria).not.toBe("fiscal.legislacao");
     // Rodar de novo não refaz nada.
     const r2 = await triarEdicoes(db, [23035], { classificar: classificadorFalso });
     expect(r2.triadas + r2.porRegra).toBe(0);
