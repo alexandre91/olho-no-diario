@@ -60,8 +60,8 @@ Os quatro serviços têm plano gratuito suficiente para começar. Chaves e senha
 5. **GitHub.** Em *Settings › Secrets and variables › Actions*:
    - Secrets: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`.
    - Variables: `SITE_URL`, `EMAIL_REMETENTE`, `EMAIL_RESPONDER_PARA`, `RETENCAO_DIAS` e, por último, `ROTINA_ATIVA=true`, que liga a rotina agendada. Variáveis aparecem no log público do Actions: não ponha e-mails pessoais nelas (`ADMIN_EMAILS` fica só na Vercel).
-6. **Primeiro teste.** Em *Actions › Rotina diária › Run workflow*, informe seu e-mail em "Enviar só para este e-mail" e marque "Enviar já".
-7. **Histórico.** Em *Actions › Carga histórica*, rode de `2026-01` até o mês atual. Em "Importar no banco a partir de", informe a data de 120 dias atrás.
+6. **Primeiro teste.** Em *Actions › Rotina diária › Run workflow*, informe seu e-mail em "Enviar só para este e-mail" e marque "Enviar já". Para refazer o boletim do dia (por exemplo, depois de ligar a IA) e recebê-lo de novo, marque também "Refazer triagem e boletim" e "Enviar de novo".
+7. **Histórico (opcional).** Em *Actions › Carga histórica*, rode a partir do mês desejado. Em "Importar no banco a partir de", informe a data de 120 dias atrás.
 
 ### Coleta a partir do Brasil
 
