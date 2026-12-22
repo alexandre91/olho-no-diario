@@ -33,6 +33,7 @@ function embrulhar(sql: Sql, raiz: postgres.Sql | null): Db {
 export function conectar(url = process.env.DATABASE_URL, opcoes: { max?: number } = {}): Db {
   if (!url) throw new Error("DATABASE_URL não definida");
   const sql = postgres(url, {
+    ssl: sslPadrao(url),
     max: opcoes.max ?? 4,
     prepare: false, // compatível com o pooler do Supabase (modo transação)
     idle_timeout: 20,
@@ -40,6 +41,17 @@ export function conectar(url = process.env.DATABASE_URL, opcoes: { max?: number 
     onnotice: () => {},
   });
   return embrulhar(sql, sql);
+}
+
+/**
+ * Sem sslmode na URL, o postgres.js conecta sem criptografia, e a senha do banco
+ * atravessaria a internet em claro. Banco remoto passa a exigir TLS; o local, não.
+ * Um sslmode explícito na URL prevalece.
+ */
+export function sslPadrao(url: string): "require" | false | undefined {
+  if (/[?&]sslmode=/.test(url)) return undefined;
+  const host = url.match(/@(\[[^\]]+\]|[^:/?]+)/)?.[1] ?? "";
+  return ["localhost", "127.0.0.1", "[::1]"].includes(host) ? false : "require";
 }
 
 let compartilhada: Db | null = null;
