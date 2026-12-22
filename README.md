@@ -63,6 +63,14 @@ Os quatro serviços têm plano gratuito suficiente para começar. Chaves e senha
 6. **Primeiro teste.** Em *Actions › Rotina diária › Run workflow*, informe seu e-mail em "Enviar só para este e-mail" e marque "Enviar já".
 7. **Histórico.** Em *Actions › Carga histórica*, rode de `2026-01` até o mês atual. Em "Importar no banco a partir de", informe a data de 120 dias atrás.
 
+### Primeira versão sem domínio próprio
+
+Dá para pôr no ar sem comprar domínio, com uma limitação no e-mail:
+
+- **Site:** use o endereço gratuito da Vercel (ex.: `https://olho-no-diario.vercel.app`) como `SITE_URL`.
+- **E-mail:** sem domínio verificado, o Resend só aceita o remetente de teste `Olho no Diário <onboarding@resend.dev>` (`EMAIL_REMETENTE`) e só entrega para o e-mail dono da conta Resend. Isso vale também para o link de acesso do site: só esse e-mail consegue entrar e assinar.
+- **Abrir para outras pessoas:** registre um domínio, verifique-o no Resend (passo 2) e troque `EMAIL_REMETENTE` e `SITE_URL`. Não é preciso mudar código.
+
 ### Custos e limites
 
 - **Banco:** cada edição ocupa cerca de 4 MB no Postgres com os índices de busca. Com `RETENCAO_DIAS=120`, cabe nos 500 MB do Supabase grátis. O arquivo completo fica no ramo `dados`, sem limite de retenção.
