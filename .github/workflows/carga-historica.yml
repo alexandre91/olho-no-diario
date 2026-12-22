@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # token OIDC com que a coleta se identifica ao retransmissor do DOE
 
 concurrency:
   group: carga-historica
@@ -73,6 +74,9 @@ jobs:
           hoje=$(TZ=America/Bahia date +%F)
           [[ "$fim" > "$hoje" ]] && fim="$hoje"
           npm run coletar -- --de "$inicio" --ate "$fim" --sem-banco
+        env:
+          # O DOE recusa conexões de fora do Brasil: a coleta passa pelo site, na Vercel em São Paulo.
+          DOE_RELAY_URL: ${{ vars.SITE_URL && format('{0}/api/interno/doe', vars.SITE_URL) || '' }}
       - name: Publicar arquivo
         if: always()
         run: scripts/ci/publicar-arquivo.sh "Carga histórica ${{ matrix.mes }}"

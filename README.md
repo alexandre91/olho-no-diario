@@ -63,6 +63,10 @@ Os quatro serviços têm plano gratuito suficiente para começar. Chaves e senha
 6. **Primeiro teste.** Em *Actions › Rotina diária › Run workflow*, informe seu e-mail em "Enviar só para este e-mail" e marque "Enviar já".
 7. **Histórico.** Em *Actions › Carga histórica*, rode de `2026-01` até o mês atual. Em "Importar no banco a partir de", informe a data de 120 dias atrás.
 
+### Coleta a partir do Brasil
+
+O servidor do DOE recusa conexões de fora do Brasil, e o GitHub Actions roda nos EUA. Por isso, nos workflows, os pedidos ao DOE passam pelo endpoint `/api/interno/doe` do próprio site, que roda na Vercel em São Paulo (`vercel.json`). Ele só busca endereços do DOE e só atende a rotina deste repositório, identificada pelo token OIDC do GitHub; não há segredo a configurar. Num fork, o retransmissor aceita o repositório de onde a Vercel fez o deploy (ou o definido em `DOE_RELAY_REPOSITORIO`). Rodando do Brasil, a coleta vai direto.
+
 ### Primeira versão sem domínio próprio
 
 Dá para pôr no ar sem comprar domínio, com uma limitação no e-mail:

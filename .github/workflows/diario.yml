@@ -24,6 +24,7 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write # token OIDC com que a rotina se identifica ao retransmissor do DOE
 
 jobs:
   diario:
@@ -58,6 +59,8 @@ jobs:
         env:
           ENTRADA_DATA: ${{ inputs.data }}
           ENTRADA_AGORA: ${{ inputs.agora }}
+          # O DOE recusa conexões de fora do Brasil: a coleta passa pelo site, na Vercel em São Paulo.
+          DOE_RELAY_URL: ${{ vars.SITE_URL && format('{0}/api/interno/doe', vars.SITE_URL) || '' }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

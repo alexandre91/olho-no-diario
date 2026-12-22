@@ -22,6 +22,7 @@ Endereços públicos, sem login (versão "HTML Acesso sem Cadastro"):
 - O índice fica pronto na noite anterior ou de madrugada (o de 22/12 saiu às 21h38 de 21/12).
 - O histórico responde desde, pelo menos, 2020.
 - O servidor manda a cadeia TLS incompleta, então o coletor embute o certificado intermediário.
+- O servidor recusa conexões de fora do Brasil (testado em 22/12/2026: de um runner do GitHub nos EUA, nem o TCP 443 responde). Ver "Coleta a partir do Brasil" em 2.4.
 - Coleta educada: até 2 requisições por segundo e User-Agent que identifica o projeto.
 
 ## 2. Escopo e decisões
@@ -76,6 +77,7 @@ Cada item traz um resumo de uma ou duas linhas e o link para o texto no DOE.
 - **Segundo boletim pronto:** "Nomeações 1º e 2º escalão", com a mesma regra da seção correspondente do Boletim SEFAZ.
 - **Triagem por regra:** publicações dos cadernos Municípios e Diversos são classificadas sem IA.
 - **Confirmação de login por botão:** o link do e-mail abre uma página com botão (POST), para que antivírus de e-mail corporativo que abrem links sozinhos não gastem o token.
+- **Coleta a partir do Brasil:** a rotina roda no GitHub Actions (EUA), mas os pedidos ao DOE passam por `/api/interno/doe`, no próprio site, que roda na Vercel em São Paulo (`gru1`). O endpoint só busca os endereços da tabela da seção 1 e só atende a rotina deste repositório, que se identifica com o token OIDC do GitHub (sem segredo compartilhado). O limite de 2 requisições por segundo continua do lado da rotina. Rodando do Brasil, sem `DOE_RELAY_URL`, a coleta vai direto.
 - **Busca sem acento:** o texto indexado e os termos buscados são normalizados (sem acento, minúsculas) antes do `to_tsvector('portuguese')`, sem depender da extensão `unaccent`.
 
 ## 3. Arquitetura

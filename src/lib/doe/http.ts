@@ -67,15 +67,63 @@ function getUmaVez(url: string, timeoutMs: number): Promise<string> {
   });
 }
 
+/** Busca direta no DOE, sem limite de taxa nem novas tentativas (usada pelo retransmissor). */
+export function buscarDireto(caminho: string, timeoutMs: number): Promise<string> {
+  return getUmaVez(DOE_BASE + caminho, timeoutMs);
+}
+
+/*
+ * Retransmissor. O servidor do DOE recusa conexões de fora do Brasil, e o GitHub Actions roda nos EUA.
+ * Com DOE_RELAY_URL definido, os pedidos vão ao endpoint /api/interno/doe do próprio site, que roda na
+ * Vercel em São Paulo. A rotina se identifica com o token OIDC que o GitHub emite para este repositório.
+ */
+export const AUDIENCIA_RELAY = "olho-no-diario-doe";
+const RELAY_URL = process.env.DOE_RELAY_URL || undefined;
+let tokenOidc: { valor: string; ate: number } | null = null;
+
+async function tokenDoGithub(): Promise<string> {
+  if (tokenOidc && Date.now() < tokenOidc.ate) return tokenOidc.valor;
+  const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+  const chave = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+  if (!url || !chave) throw new Error("DOE_RELAY_URL exige o token OIDC do GitHub Actions (permissions: id-token: write)");
+  const r = await fetch(`${url}&audience=${AUDIENCIA_RELAY}`, { headers: { Authorization: `Bearer ${chave}` } });
+  if (!r.ok) throw new Error(`Token OIDC do GitHub: HTTP ${r.status}`);
+  const { value } = (await r.json()) as { value: string };
+  tokenOidc = { valor: value, ate: Date.now() + 4 * 60_000 }; // renova antes de expirar
+  return value;
+}
+
+async function getViaRelay(url: string, timeoutMs: number, renovarToken = true): Promise<string> {
+  const caminho = url.slice(DOE_BASE.length);
+  let r: Response;
+  try {
+    r = await fetch(`${RELAY_URL}?c=${encodeURIComponent(caminho)}`, {
+      headers: { Authorization: `Bearer ${await tokenDoGithub()}`, "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    throw new ErroHttp(`Retransmissor sem resposta para ${url}: ${e instanceof Error ? e.message : e}`, null, url);
+  }
+  const corpo = await r.text();
+  if (r.ok) return corpo;
+  if (r.status === 401 && renovarToken) {
+    tokenOidc = null;
+    return getViaRelay(url, timeoutMs, false);
+  }
+  throw new ErroHttp(`HTTP ${r.status} em ${url} (via retransmissor): ${corpo.slice(0, 120)}`, r.status, url);
+}
+
 /** GET com limite de taxa, tempo máximo e novas tentativas para falhas de rede e erros 5xx. */
 export async function getTexto(caminhoOuUrl: string, opcoes: { tentativas?: number; timeoutMs?: number } = {}): Promise<string> {
   const url = caminhoOuUrl.startsWith("http") ? caminhoOuUrl : DOE_BASE + caminhoOuUrl;
+  const viaRelay = RELAY_URL !== undefined && url.startsWith(DOE_BASE + "/");
   const tentativas = opcoes.tentativas ?? 4;
   let ultimoErro: unknown;
   for (let i = 0; i < tentativas; i++) {
     await aguardarVez();
     try {
-      return await getUmaVez(url, opcoes.timeoutMs ?? 30_000);
+      const timeoutMs = opcoes.timeoutMs ?? 30_000;
+      return await (viaRelay ? getViaRelay(url, timeoutMs) : getUmaVez(url, timeoutMs));
     } catch (e) {
       ultimoErro = e;
       const status = e instanceof ErroHttp ? e.status : null;
