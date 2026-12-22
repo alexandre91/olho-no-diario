@@ -59,7 +59,7 @@ describe("triagem", () => {
     const pulaUm: ClassificadorLote = async (pubs, uso) => {
       chamadas++;
       const r = await classificadorFalso(pubs, uso);
-      return pubs.length > 1 ? r.slice(1) : r; // o "modelo" pula o primeiro de cada lote
+      return pubs.length > 2 ? [...r.slice(1), r[1]] : r; // o "modelo" pula o primeiro de cada lote e repete o segundo
     };
     const r = await triarEdicoes(db, [23035], { classificar: pulaUm });
     expect(r.porRegra).toBe(27); // 26 de municípios + 1 particular

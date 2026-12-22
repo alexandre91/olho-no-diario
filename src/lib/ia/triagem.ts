@@ -135,7 +135,9 @@ export function triagemPorRegra(p: PublicacaoParaTriagem): ItemTriagem | null {
 const ESCALAO = { primeiro: 1, segundo: 2, nenhum: null } as const;
 const RELEVANCIA = { rotina: 0, normal: 1, relevante: 2, destaque: 3 } as const;
 
-async function gravar(db: Db, itens: { item: ItemTriagem; hash: string; modelo: string; versao?: number }[]) {
+async function gravar(db: Db, todos: { item: ItemTriagem; hash: string; modelo: string; versao?: number }[]) {
+  // Uma linha por publicação: o upsert do Postgres não aceita o mesmo id duas vezes no mesmo comando.
+  const itens = [...new Map(todos.map((x) => [x.item.id, x])).values()];
   if (!itens.length) return;
   const linhas = itens.map(({ item, hash, modelo, versao }) => ({
     publicacao_id: item.id,
@@ -226,7 +228,9 @@ export async function triarEdicoes(
       log(`  lote de ${lote.length} falhou: ${e instanceof Error ? e.message : e}`);
     }
     const esperados = new Set(lote.map((p) => p.id));
-    const validos = itens.filter((i) => esperados.has(i.id));
+    // O modelo às vezes repete um item no lote: vale a primeira ocorrência.
+    const vistos = new Set<number>();
+    const validos = itens.filter((i) => esperados.has(i.id) && !vistos.has(i.id) && Boolean(vistos.add(i.id)));
     await gravar(
       db,
       validos.map((item) => ({ item, hash: hashes.get(item.id)!, modelo: MODELO_TRIAGEM })),
