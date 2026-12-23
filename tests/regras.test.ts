@@ -26,9 +26,37 @@ describe("classificação de reserva (sem IA)", () => {
     const p = { id: 1, caminho: ["EXECUTIVO", "SECRETARIA DA EDUCAÇÃO", "UNEB", "Portarias"], titulo: "Portaria",
       texto: "resolve designar FULANA, para, em razão de férias, substituir o cargo em comissão de Diretor Geral" };
     expect(classificarPorRegras(p).escalao).toBe("nenhum");
-    const d = { id: 2, caminho: ["EXECUTIVO", "GOVERNADOR", "DECRETOS SIMPLES"], titulo: "Decreto",
+    const d = { id: 2, caminho: ["EXECUTIVO", "DECRETOS SIMPLES"], titulo: "Decreto",
       texto: "O GOVERNADOR resolve nomear FULANO para exercer o cargo em comissão de Superintendente de Administração Tributária" };
     expect(classificarPorRegras(d)).toMatchObject({ categoria: "pessoal.nomeacao", escalao: "segundo" });
+  });
+
+  it("atos do Governador, que vêm sem o Governador no caminho", () => {
+    const financeiro = { id: 5, caminho: ["EXECUTIVO", "DECRETOS FINANCEIROS"], titulo: "DEC FINANCEIRO 145",
+      texto: "DECRETO FINANCEIRO Nº 145 DE 22 DE DEZEMBRO DE 2026\nAbre aos Orçamentos Fiscal e da Seguridade Social crédito suplementar, na forma que indica.\nO GOVERNADOR DO ESTADO DA BAHIA, no uso de suas atribuições, DECRETA:\nArt. 1º - Fica aberto o crédito suplementar no valor de R$ 555.996.454,00." };
+    expect(classificarPorRegras(financeiro).categoria).toBe("financas.orcamento");
+    const orgaos = Array.from({ length: 12 }, (_, i) => `Secretaria de Teste Número ${i + 1}`).join(", ");
+    const despacho = { id: 6, caminho: ["EXECUTIVO", "DESPACHOS"], titulo: "2212DESPACHOS_Edição extra",
+      texto: `DESPACHOS\nDESPACHO DO SENHOR GOVERNADOR DO ESTADO\nEm 22/12/2026\nProcesso SEI nº 017.10719.2026.0004175-01\nÓrgãos: ${orgaos}.\n` +
+        "Despacho: Autorizo. Para efeito do que dispõe o art. 62, inciso III, da Lei nº 2.322/66, com a redação da Lei nº 2.588/68, considero de interesse público a despesa decorrente da suplementação solicitada neste processo." };
+    expect(classificarPorRegras(despacho).categoria).toBe("financas.orcamento");
+    const icms = { id: 7, caminho: ["EXECUTIVO", "DECRETOS NUMERADOS"], titulo: "DEC NUMERADO 25050",
+      texto: "DECRETO Nº 25.050 DE 22 DE DEZEMBRO DE 2026\nAltera o Regulamento do ICMS, aprovado pelo Decreto nº 13.780, de 16 de março de 2012." };
+    expect(classificarPorRegras(icms).categoria).toBe("fiscal.legislacao");
+    const secretaria = { ...icms, caminho: ["EXECUTIVO", "SECRETARIA DA EDUCAÇÃO", "Portarias"] };
+    expect(classificarPorRegras(secretaria).categoria).not.toBe("fiscal.legislacao");
+  });
+
+  it("REDA só como sigla: \"com a redação da Lei\" não é seleção", () => {
+    const t = (texto: string) => ({ id: 8, caminho: ["EXECUTIVO", "SECRETARIA DA SAÚDE", "Portarias"], titulo: "Portaria", texto });
+    expect(classificarPorRegras(t("Altera o art. 2º, com a redação da Lei nº 2.588/68.")).categoria).not.toBe("pessoal.selecao");
+    expect(classificarPorRegras(t("Convoca candidatos aprovados no REDA nº 01/2026.")).categoria).toBe("pessoal.selecao");
+  });
+
+  it("valor: com várias notas, vale o total", () => {
+    const p = { id: 9, caminho: ["LICITAÇÕES", "RECONHECIMENTO DE DÉBITO", "SECRETARIA DA FAZENDA"], titulo: "Termo de Reconhecimento de Débito",
+      texto: "Objeto: Reconhecimento de débito, conforme Notas Fiscais de nºs 1, no valor de R$ 14.057,86 - 2, no valor de R$ 14.184,83 e 3, no valor total de R$ 14.011,49 - perfazendo o valor total de R$ 42.254,18; Forma de pagamento: 8 dias." };
+    expect(classificarPorRegras(p).valor_total).toBe(42254.18);
   });
 
   it("municípios e particulares", () => {
@@ -69,6 +97,17 @@ describe("resumo sem IA", () => {
     expect(cortarEmFrase(t, 60)).toBe("Primeira frase curta.");
     expect(cortarEmFrase("Abc; def ghi jkl mno pqr stu vwx", 20)).toBe("Abc; def ghi jkl…");
     expect(cortarEmFrase(t, 500)).toBe(t);
+  });
+
+  it("frase única: inteira se passa pouco do limite; senão, para antes da referência acessória", () => {
+    const curta = "Objeto: reconhecimento de débito pelos serviços de telefonia fixa do lote II, referente ao contrato extinto.";
+    expect(cortarEmFrase(curta, 100)).toBe(curta);
+    const longa =
+      "Objeto: reconhecimento de débito pelos serviços de telefonia fixa do lote II, referente ao Contrato SF/PS/DA/15/20, " +
+      "conforme Notas Fiscais de nºs.1600211539766, no valor de R$ 14.057,86 - 1600211546939, no valor de R$ 14.184,83 e 1600211554008, no valor de R$ 14.011,49";
+    expect(cortarEmFrase(longa, 160)).toBe(
+      "Objeto: reconhecimento de débito pelos serviços de telefonia fixa do lote II, referente ao Contrato SF/PS/DA/15/20.",
+    );
   });
 });
 

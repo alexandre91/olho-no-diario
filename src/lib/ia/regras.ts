@@ -1,4 +1,4 @@
-import type { Categoria } from "../categorias";
+import { type Categoria, orgaoDoCaminho } from "../categorias";
 import { cortarEmFrase } from "../texto";
 import type { ItemTriagem, PublicacaoParaTriagem } from "./triagem";
 
@@ -14,7 +14,9 @@ const TESTES: [RegExp, Categoria][] = [
   [/\bsubstitu(ir|i[çc][ãa]o)\b/i, "pessoal.substituicao"],
   [/aposentadoria|aposentar|pens[ãa]o por morte|abono de perman[êe]ncia/i, "pessoal.aposentadoria"],
   [/licen[çc]a|afastamento|f[ée]rias|viagem|di[áa]rias/i, "pessoal.licenca"],
-  [/\bREDA\b|processo seletivo|concurso p[úu]blico|convoca[çc][ãa]o de (candidatos|aprovados)/i, "pessoal.selecao"],
+  // REDA só em maiúsculas e como palavra inteira: "com a redação da Lei" não é seleção.
+  [/(?<!\p{L})REDA(?!\p{L})/u, "pessoal.selecao"],
+  [/processo seletivo|concurso p[úu]blico|convoca[çc][ãa]o de (candidatos|aprovados)/i, "pessoal.selecao"],
   [/cess[ãa]o|remo[çc][ãa]o|lota[çc][ãa]o|[àa] disposi[çc][ãa]o|redistribui/i, "pessoal.movimentacao"],
   [/progress[ãa]o|promo[çc][ãa]o|gratifica[çc][ãa]o|adicional|enquadramento/i, "pessoal.remuneracao"],
   [/sindic[âa]ncia|processo administrativo disciplinar|\bPAD\b|penalidade de/i, "pessoal.disciplinar"],
@@ -32,9 +34,15 @@ const PASTAS_LICITACAO: [RegExp, Categoria][] = [
 ];
 
 function valorPrincipal(texto: string): number | null {
+  const numero = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
+  // Com várias notas ou parcelas, vale o total ("perfazendo o valor total de R$ ..."), não o primeiro valor.
+  const totais = [...texto.matchAll(/(?:total|global|perfaz\w*)\D{0,30}R\$\s*([\d.]+,\d{2})/gi)]
+    .map((m) => numero(m[1]))
+    .filter(Number.isFinite);
+  if (totais.length) return Math.max(...totais);
   const m = texto.match(/R\$\s*([\d.]+,\d{2})/);
   if (!m) return null;
-  const v = Number(m[1].replace(/\./g, "").replace(",", "."));
+  const v = numero(m[1]);
   return Number.isFinite(v) ? v : null;
 }
 
@@ -104,6 +112,8 @@ export function resumoPorRegra(titulo: string, texto: string): string {
 export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
   const inicio = p.texto.slice(0, 1500);
   const caminho = p.caminho.join(" › ");
+  // O Governador não aparece no caminho: os atos dele vêm em EXECUTIVO › DECRETOS..., DESPACHOS ou LEIS.
+  const doGovernador = orgaoDoCaminho(p.caminho) === "GOVERNADOR";
   let categoria: Categoria = "administrativo.outros";
 
   if (p.caminho[0] === "MUNICÍPIOS") categoria = "municipal";
@@ -118,11 +128,13 @@ export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
     if (achado) categoria = achado[1];
     else if (/DECRETOS NUMERADOS/i.test(caminho)) categoria = "normativo.decreto";
     // Norma fiscal e orçamento só quando o ato é do Governador ou da SEFAZ e o tema aparece logo no início.
-    const abertura = `${p.titulo}\n${p.texto.slice(0, 400)}`;
-    const autoridade = p.caminho[1] === "GOVERNADOR" || p.caminho.includes("SECRETARIA DA FAZENDA");
+    // Nos despachos do Governador, a decisão vem depois da lista de órgãos, na linha "Despacho: ...".
+    const decisao = p.texto.match(/^\s*despacho:.*$/im)?.[0] ?? "";
+    const abertura = `${p.titulo}\n${p.texto.slice(0, 400)}\n${decisao}`;
+    const autoridade = doGovernador || p.caminho.includes("SECRETARIA DA FAZENDA");
     if (autoridade && /\b(ICMS|IPVA|ITCMD|RICMS)\b|benef[íi]cio fiscal|legisla[çc][ãa]o tribut[áa]ria/i.test(abertura)) {
       categoria = "fiscal.legislacao";
-    } else if (autoridade && /cr[ée]dito (suplementar|especial)|programa[çc][ãa]o financeira/i.test(abertura)) {
+    } else if (autoridade && /cr[ée]dito (suplementar|especial)|suplementa[çc][ãa]o|programa[çc][ãa]o financeira/i.test(abertura)) {
       categoria = "financas.orcamento";
     }
   }
@@ -131,7 +143,7 @@ export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
     p.caminho.includes("SECRETARIA DA FAZENDA") || /secretaria da fazenda|\bSEFAZ\b/i.test(p.texto.slice(0, 3000));
   // 1º e 2º escalão só por decreto do Governador; substituição eventual (férias) nunca conta.
   let escalao: ItemTriagem["escalao"] = "nenhum";
-  if (p.caminho[1] === "GOVERNADOR" && (categoria === "pessoal.nomeacao" || categoria === "pessoal.exoneracao")) {
+  if (doGovernador && (categoria === "pessoal.nomeacao" || categoria === "pessoal.exoneracao")) {
     if (/cargo .{0,40}(Secret[áa]ri[oa] de Estado|Secret[áa]ri[oa] d[aoe] [A-Z])/.test(inicio) && !/Secret[áa]ri[oa] Executiv/i.test(inicio)) {
       escalao = "primeiro";
     } else if (/cargo .{0,40}(Subsecret[áa]ri|Chefe de Gabinete|Superintendente|Diretor[a]?[ -]Geral|Presidente)/i.test(inicio)) {
