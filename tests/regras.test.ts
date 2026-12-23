@@ -31,6 +31,14 @@ describe("classificação de reserva (sem IA)", () => {
     expect(classificarPorRegras(d)).toMatchObject({ categoria: "pessoal.nomeacao", escalao: "segundo" });
   });
 
+  it("1º escalão é o Secretário, não um cargo dentro da Secretaria", () => {
+    const decreto = (texto: string) => ({ id: 3, caminho: ["EXECUTIVO", "DECRETOS SIMPLES"], titulo: "Decreto", texto });
+    expect(classificarPorRegras(decreto("O GOVERNADOR resolve nomear FULANO para exercer o cargo de Secretário de Cultura")).escalao).toBe("primeiro");
+    expect(classificarPorRegras(decreto("O GOVERNADOR resolve nomear FULANA para exercer o cargo de Secretária da Saúde")).escalao).toBe("primeiro");
+    expect(classificarPorRegras(decreto("O GOVERNADOR resolve nomear FULANO para exercer o cargo de Secretario de Estado")).escalao).toBe("primeiro");
+    expect(classificarPorRegras(decreto("O GOVERNADOR resolve nomear FULANO para o cargo de Diretor da Secretaria da Administração")).escalao).toBe("nenhum");
+  });
+
   it("atos do Governador, que vêm sem o Governador no caminho", () => {
     const financeiro = { id: 5, caminho: ["EXECUTIVO", "DECRETOS FINANCEIROS"], titulo: "DEC FINANCEIRO 145",
       texto: "DECRETO FINANCEIRO Nº 145 DE 22 DE DEZEMBRO DE 2026\nAbre aos Orçamentos Fiscal e da Seguridade Social crédito suplementar, na forma que indica.\nO GOVERNADOR DO ESTADO DA BAHIA, no uso de suas atribuições, DECRETA:\nArt. 1º - Fica aberto o crédito suplementar no valor de R$ 555.996.454,00." };

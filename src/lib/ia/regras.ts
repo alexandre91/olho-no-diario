@@ -144,7 +144,9 @@ export function classificarPorRegras(p: PublicacaoParaTriagem): ItemTriagem {
   // 1º e 2º escalão só por decreto do Governador; substituição eventual (férias) nunca conta.
   let escalao: ItemTriagem["escalao"] = "nenhum";
   if (doGovernador && (categoria === "pessoal.nomeacao" || categoria === "pessoal.exoneracao")) {
-    if (/cargo .{0,40}(Secret[áa]ri[oa] de Estado|Secret[áa]ri[oa] d[aoe] [A-Z])/.test(inicio) && !/Secret[áa]ri[oa] Executiv/i.test(inicio)) {
+    // "Secretário", "Secretario" ou "Secretária" é a pessoa; "Secretaria", sem acento, é o órgão
+    // ("cargo de Diretor da Secretaria da Administração" não é 1º escalão).
+    if (/cargo .{0,40}Secret(?:[áa]rio|ária) (de Estado|d[aoe] [A-ZÀ-Ú])/.test(inicio) && !/Secret[áa]ri[oa] Executiv/i.test(inicio)) {
       escalao = "primeiro";
     } else if (/cargo .{0,40}(Subsecret[áa]ri|Chefe de Gabinete|Superintendente|Diretor[a]?[ -]Geral|Presidente)/i.test(inicio)) {
       escalao = "segundo";
