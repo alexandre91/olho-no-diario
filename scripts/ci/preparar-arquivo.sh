@@ -18,4 +18,16 @@ Campos: `fonte`, `versao`, `edicao` (id, data, numero, suplemento, tipo, paginas
 
 Fonte: https://dool.egba.ba.gov.br (EGBA). Projeto não oficial; o texto com validade jurídica é o publicado no DOE.
 MD
+  cd ..
 fi
+# A Vercel só lê o vercel.json do commit que recebe: sem este arquivo no ramo `dados`,
+# cada coleta dispara um deploy que falha (o ramo não tem o código do site).
+cat > arquivo/vercel.json <<'JSON'
+{
+  "git": {
+    "deploymentEnabled": {
+      "dados": false
+    }
+  }
+}
+JSON
